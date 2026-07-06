@@ -1,0 +1,53 @@
+<canvas id="game" width="800" height="600"></canvas>
+<input type="text" id="msg" placeholder="Сообщение в чат">
+<button onclick="sendChat()">Отправить</button>
+
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const ws = new WebSocket('ws://62.109.31.170:8765');
+  let myId = 'player' + Math.random().toString(36).substr(2, 5);
+  let x = 0, y = 0;
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({id: myId}));
+    console.log('Подключено!');
+  };
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === 'state') {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Рисуем флаги
+      data.flags.forEach(f => {
+        ctx.fillStyle = 'red';
+        ctx.fillRect(f.x * 10 + 400, f.y * 10 + 300, 10, 10);
+      });
+      // Рисуем игроков
+      for (const pid in data.players) {
+        const p = data.players[pid];
+        const color = pid === myId ? 'blue' : 'green';
+        ctx.fillStyle = color;
+        ctx.fillRect(p.x * 10 + 400, p.y * 10 + 300, 15, 15);
+      }
+    }
+  };
+
+  function sendMove(dx, dy) {
+    x += dx; y += dy;
+    ws.send(JSON.stringify({type: 'move', x, y}));
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp') sendMove(0, -1);
+    if (e.key === 'ArrowDown') sendMove(0, 1);
+    if (e.key === 'ArrowLeft') sendMove(-1, 0);
+    if (e.key === 'ArrowRight') sendMove(1, 0);
+  });
+
+  function sendChat() {
+    const text = document.getElementById('msg').value;
+    ws.send(JSON.stringify({type: 'chat', text}));
+    document.getElementById('msg').value = '';
+  }
+</script>
